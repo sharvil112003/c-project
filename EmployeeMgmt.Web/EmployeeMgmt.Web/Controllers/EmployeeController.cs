@@ -1,105 +1,106 @@
-﻿using EmployeeMgmt.Web.Data;
+﻿// Controllers/EmployeeController.cs
 using EmployeeMgmt.Web.Models;
-using Microsoft.AspNetCore.Http;
+using EmployeeMgmt.Web.Repositories;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Threading.Tasks;
 
 namespace EmployeeMgmt.Web.Controllers
 {
     public class EmployeeController : Controller
     {
-        private readonly EmployeeContext _context;
-        public EmployeeController(EmployeeContext context)
+        private readonly IEmployeeRepository _repo;
+
+        public EmployeeController(IEmployeeRepository repo) => _repo = repo;
+
+        // GET: /Employee
+        public async Task<IActionResult> Index()
         {
-            _context = context;
-        }
-        // GET: EmployeeController
-        public async Task<ActionResult> Index()
-        {
-            var employee = await _context.Employees.ToListAsync();
-            return View(employee);
+            var employees = await _repo.GetAllAsync();
+            return View(employees);
         }
 
-        // GET: EmployeeController/Details/5
-        public ActionResult Details(int id)
+        // GET: /Employee/Details/5
+        public async Task<IActionResult> Details(int id)
         {
-            return View();
+            var emp = await _repo.GetByIdAsync(id, asNoTracking: true);
+            if (emp is null) return NotFound();
+            return View(emp);
         }
 
-        // GET: EmployeeController/Create
-        public ActionResult Create()
-        {
-            return View();
-        }
+        // GET: /Employee/Create
+        public IActionResult Create() => View();
 
-        // POST: EmployeeController/Create
+        // POST: /Employee/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(
-    [Bind("Name,Department,Email,Salary,JoiningDate")] Employee employee)
+        public async Task<IActionResult> Create([Bind("Name,Department,Email,Salary,JoiningDate")] Employee employee)
         {
-            if (!ModelState.IsValid)
-            {
-                // Return the form with validation messages
-                return View(employee);
-            }
+            if (!ModelState.IsValid) return View(employee);
 
             try
             {
-                _context.Add(employee);
-                await _context.SaveChangesAsync();
-                return RedirectToAction("Index");
+                await _repo.CreateAsync(employee);
+                return RedirectToAction(nameof(Index));
             }
-            catch (DbUpdateException ex)
+            catch (DbUpdateException)
             {
-                // Optional: log ex
-                ModelState.AddModelError(string.Empty, "Unable to save changes. Please try again.");
+                ModelState.AddModelError("", "Unable to save changes. Please try again.");
                 return View(employee);
             }
         }
 
-
-        // GET: EmployeeController/Edit/5
-        public async Task<ActionResult> Edit(int id)
+        // GET: /Employee/Edit/5
+        public async Task<IActionResult> Edit(int id)
         {
-            var item = await _context.Employees.FirstOrDefaultAsync(x => x.Id == id);
-            return View(item);
+            var emp = await _repo.GetByIdAsync(id, asNoTracking: true);
+            if (emp is null) return NotFound();
+            return View(emp);
         }
 
-        // POST: EmployeeController/Edit/5
+        // POST: /Employee/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<ActionResult> Edit(int id, [Bind("Id,Name,Department,Email,Salary,JoiningDate")] Employee employee)
+        public async Task<IActionResult> Edit(int id, [Bind("Id,Name,Department,Email,Salary,JoiningDate")] Employee employee)
         {
-            if (ModelState.IsValid)
+            if (id != employee.Id) return BadRequest();
+            if (!ModelState.IsValid) return View(employee);
+
+            try
             {
-                _context.Update(employee);
-                await _context.SaveChangesAsync();
-                return RedirectToAction("Index");
+                await _repo.UpdateAsync(employee);
+                return RedirectToAction(nameof(Index));
             }
-
-            return View(employee);
+            catch (KeyNotFoundException)
+            {
+                return NotFound();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                if (!await _repo.ExistsAsync(id)) return NotFound();
+                throw;
+            }
+            catch (DbUpdateException)
+            {
+                ModelState.AddModelError("", "Unable to save changes. Please try again.");
+                return View(employee);
+            }
         }
 
-        // GET: EmployeeController/Delete/5
-        public async Task<ActionResult> Delete(int id)
+        // GET: /Employee/Delete/5
+        public async Task<IActionResult> Delete(int id)
         {
-            var item = await _context.Employees.FirstOrDefaultAsync(x=>x.Id ==  id);
-            return View(item);
+            var emp = await _repo.GetByIdAsync(id, asNoTracking: true);
+            if (emp is null) return NotFound();
+            return View(emp);
         }
 
-        // POST: EmployeeController/Delete/5
-        [HttpPost,ActionName("Delete")]
+        // POST: /Employee/Delete/5
+        [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
-        public async Task<ActionResult> DeleteConfirmed(int id)
+        public async Task<IActionResult> DeleteConfirmed(int id)
         {
-            var employee = await _context.Employees.FindAsync(id);
-            if (employee != null) { 
-                _context.Employees.Remove(employee);
-                await _context.SaveChangesAsync();
-            }
-            return RedirectToAction("Index");
+            await _repo.DeleteAsync(id);
+            return RedirectToAction(nameof(Index));
         }
     }
 }

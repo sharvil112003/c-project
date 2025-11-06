@@ -1,11 +1,13 @@
-using Microsoft.EntityFrameworkCore;
 using EmployeeMgmt.Web.Data;
+using EmployeeMgmt.Web.Repositories;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 builder.Services.AddDbContext<EmployeeContext>(options=> options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnectionString")));
+builder.Services.AddScoped<IEmployeeRepository, EmployeeRepository>();
 
 var app = builder.Build();
 
